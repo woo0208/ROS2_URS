@@ -1,0 +1,22 @@
+# 로컬 작업 규칙, 편집기 설정, 초기 설계 및 개발 검증 자료
+/AGENTS.md
+/CLAUDE.md
+/.vscode/
+/Design_Concept.md
+/docs/DESIGN.md
+/docs/ROADMAP.md
+/tests/
+
+# 빌드, 패키징, 실행 결과와 로컬 설정
+/build/
+/install/
+/log/
+/ros2_ws/build/
+/ros2_ws/install/
+/ros2_ws/log/
+/data/
+/firmware/radar_app/.cache/
+/.env
+/.env.*
+__pycache__/
+*.pyc

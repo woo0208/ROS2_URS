@@ -1,0 +1,52 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.25
+      Plane: XY
+      Plane Cell Count: 20
+      Color: 85; 95; 110
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/LaserScan
+      Name: Ultrasonic scan
+      Enabled: true
+      Topic:
+        Value: /scan
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Color Transformer: FlatColor
+      Color: 84; 227; 161
+      Decay Time: 0
+      Position Transformer: XYZ
+      Style: Points
+      Size (Pixels): 8
+      Use Fixed Frame: true
+  Enabled: true
+  Global Options:
+    Fixed Frame: radar_link
+    Background Color: 24; 29; 39
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Target Frame: <Fixed Frame>
+      Scale: 100
+      X: 0
+      Y: 0
+      Angle: -1.5707963
+Window Geometry:
+  Width: 1050
+  Height: 710

@@ -1,100 +1,69 @@
-# ROS 2 기반 초음파 레이더 시스템
+# ROS 2 기반 초음파 레이더
 
-## 1. 작품명
+Arduino UNO Q의 STM32가 SG90 서보를 움직이며 HC-SR04의 초음파 반사 시간을 측정합니다. UNO Q의 Linux에서 실행되는 ROS 2 Jazzy C++ 노드가 Arduino Bridge를 통해 스캔을 받아 `/scan`으로 발행합니다. RViz2 설정과 표본별 CSV 저장 기능을 포함합니다.
 
-**ROS 2 기반 초음파 레이더 시스템 (ROS 2 Ultrasonic Radar System)**
+기본 스캔은 **−75°부터 +75°까지 15° 간격**으로 정면(0°)을 포함한 **11개 표본**을 측정합니다. 유효 거리 범위는 **0.02~2.00 m**입니다.
 
-## 2. 작품설명
+[기말과제 구현 보고서](docs/PROJECT_REPORT.md)에서 데이터 흐름, 검증 결과, 해결한 문제와 남은 한계를 확인할 수 있습니다.
 
-본 프로젝트는 **초음파 센서와 서보모터를 이용하여 주변 장애물의 방향과 거리를 측정하고, ROS 2를 통해 측정 결과를 실시간으로 시각화하는 시스템**을 개발하는 것을 목표로 한다.
+## 1. 배선
 
-서보모터에 HC-SR04 초음파 센서를 장착하여 좌우로 회전시키고, 각도별로 장애물까지의 거리를 측정한다.
+UNO Q와 서보 전원을 끈 상태에서 MCU 디지털 헤더에 연결합니다.
 
-측정한 데이터는 Arduino UNO Q에서 처리한 후 ROS 2 토픽(Topic)을 통해 전달하며, RViz2를 이용하여 장애물의 위치를 시각적으로 확인할 수 있도록 구현한다.
+| 장치 | UNO Q 연결 |
+| --- | --- |
+| HC-SR04 TRIG | D7 (PB2) |
+| HC-SR04 ECHO | ECHO → 2.2 kΩ → D8 (PB4), D8 → 3.3 kΩ → GND. 5 V ECHO 기준 D8에서 약 3.0 V |
+| HC-SR04 전원 | UNO Q 5 V와 GND |
+| SG90 신호 | D9 (PB8, 50 Hz 하드웨어 PWM) |
+| SG90 전원 | 별도 안정화 5 V 전원. UNO Q·HC-SR04와 GND 공통 |
 
-### 주요 기능
+전원을 켜기 전에 서보 축과 센서 장착물의 이동 경로를 확인합니다. [UNO Q 공식 핀맵](https://docs.arduino.cc/resources/pinouts/ABX00162-full-pinout.pdf)
 
-1. **초음파 거리 측정**
-   - HC-SR04 센서를 이용하여 장애물까지의 거리 측정
-   - 센서로부터 수집한 거리 데이터를 처리
+## 2. Arduino App Lab에서 펌웨어 실행
 
-2. **서보모터를 이용한 방향 탐색**
-   - SG90 서보모터를 이용하여 초음파 센서를 좌우로 회전
-   - 각도별 거리 데이터를 수집하여 주변 장애물 탐색
+저장소 루트에서 ZIP을 생성합니다.
 
-3. **ROS 2 기반 데이터 통신**
-   - ROS 2의 Publisher/Subscriber 통신 구조 활용
-   - 측정 데이터를 토픽으로 발행하고 다른 노드에서 활용할 수 있도록 구성
+**Windows PowerShell**
 
-4. **장애물 위치 시각화**
-   - ROS 2의 RViz2를 활용하여 센서 데이터를 시각화
-   - 장애물의 방향과 거리 변화를 실시간으로 확인
+```powershell
+.\scripts\package_app.cmd
+```
 
-### 시스템 구성
-<img width="1448" height="1086" alt="image" src="https://github.com/user-attachments/assets/c79e83b7-4d00-45c9-ae55-a26e0a9a8215" />
+**Linux**
 
-## 3. 선정이유
+```bash
+mkdir -p build
+(cd firmware/radar_app && zip -r ../../build/radar-app.zip app.yaml sketch python)
+```
 
-본 프로젝트를 선정한 이유는 **ROS 2의 기본 통신 구조를 학습하면서 실제 하드웨어와 연동되는 시스템을 구현하기 위해서**이다.
+App Lab에서 UNO Q를 선택하고 **Apps → Create new App (+) → Import or install App**으로 들어가 `build/radar-app.zip`을 가져옵니다. ZIP을 열었을 때 최상위에 `app.yaml`이 있어야 합니다. **Run**을 누르면 스케치가 시작되고 서보에 시작 위치가 명령됩니다. 연속 스캔은 다음 단계에서 ROS 2 노드를 실행하면 시작됩니다. [Arduino App 가져오기 안내](https://docs.arduino.cc/software/app-lab/apps/manage-apps)
 
-ROS 2는 로봇 시스템에서 센서 데이터 처리, 장치 제어, 노드 간 통신 등에 활용되는 소프트웨어 프레임워크이다.
+## 3. UNO Q에서 측정과 CSV 기록
 
-단순히 시뮬레이션 환경에서 ROS 2를 실행하는 것보다 실제 센서와 모터를 연결하여 데이터를 수집하고 처리하는 과정이 ROS 2의 동작 원리를 이해하는 데 도움이 된다고 판단하였다.
+Docker Compose가 설치된 **UNO Q Debian**에서 이 저장소를 복제하거나 복사합니다. 보드에서 저장소 루트로 이동해 실행합니다.
 
-또한 초음파 센서와 서보모터는 비교적 간단한 하드웨어 구성을 가지므로 제한된 프로젝트 기간 안에 시스템을 구현하고 검증하기에 적합하다.
+```bash
+bash scripts/ros2.sh build
+bash scripts/ros2.sh check-router
+bash scripts/ros2.sh check-firmware
+bash scripts/ros2.sh run --ros-args -p csv_path:=/data/radar.csv
+```
 
-이를 통해 다음과 같은 기술을 학습하고자 한다.
+기본 펌웨어가 연결되면 `check-firmware`가 `150 deg / 15 deg / 11 samples`를 출력합니다. 스캔 중 다른 보드 터미널에서 `tail -f data/radar.csv`로 확인합니다. `angle_deg`는 명령 각도(°), `distance_mm`는 측정 거리(mm), `valid=1`은 유효 표본입니다. CSV 저장 없이 실행하려면 `bash scripts/ros2.sh run`을 사용합니다. [UNO Q Docker 설치 안내](https://docs.arduino.cc/tutorials/uno-q/ros2-setup/)
 
-- ROS 2의 Node, Topic, Publisher/Subscriber 구조 이해
-- 초음파 센서를 이용한 거리 측정 원리 학습
-- PWM을 이용한 서보모터 제어
-- 실제 하드웨어와 ROS 2 간 데이터 연동
-- RViz2를 이용한 센서 데이터 시각화
+## 4. 외부 PC에서 RViz2 열기
 
-## 4. 필요기술
+UNO Q와 PC를 같은 네트워크에 두고 ROS 2 Jazzy와 RViz2가 설치된 PC의 저장소 루트에서 실행합니다. 보드의 기본 `ROS_DOMAIN_ID`는 `0`입니다.
 
-### 4.1 하드웨어
+```bash
+source /opt/ros/jazzy/setup.bash
+export ROS_DOMAIN_ID=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+ros2 topic echo /scan sensor_msgs/msg/LaserScan --qos-reliability best_effort --once
+rviz2 -d config/radar.rviz
+```
 
-| 구성 요소 | 사용 목적 |
-|---|---|
-| Arduino UNO Q | 센서 및 모터 제어, ROS 2 실행 |
-| HC-SR04 초음파 센서 | 장애물까지의 거리 측정 |
-| SG90 서보모터 | 초음파 센서 회전 |
-| 센서 고정 브래킷 | 초음파 센서와 서보모터 결합 |
-| 외부 5V 전원 | 서보모터 전원 공급 |
+## 보드 없이 시연
 
-### 4.2 소프트웨어
-
-| 기술 | 사용 목적 |
-|---|---|
-| ROS 2 | 노드 간 데이터 통신 및 시스템 구성 |
-| C++ | ROS 2 노드 구현 |
-| Arduino C/C++ | 센서 측정 및 서보모터 제어 |
-| RViz2 | 장애물 방향 및 거리 시각화 |
-| Linux | ROS 2 실행 환경 |
-
-### 4.3 핵심 구현 기술
-
-**① 초음파 거리 측정**
-
-HC-SR04 센서의 Trigger와 Echo 신호를 이용하여 초음파의 왕복 시간을 측정하고, 이를 거리 데이터로 변환한다.
-
-**② PWM 기반 서보모터 제어**
-
-서보모터를 일정 각도 간격으로 회전시켜 여러 방향의 거리 데이터를 수집한다.
-
-**③ ROS 2 Topic 통신**
-
-Arduino UNO Q에서 수집한 데이터를 ROS 2 노드로 전달하고, `sensor_msgs/msg/LaserScan` 메시지 형식으로 `/scan` 토픽을 발행한다.
-
-**④ RViz2 시각화**
-
-ROS 2 토픽으로 전달된 데이터를 RViz2에서 표시하여 장애물의 방향과 거리를 확인한다.
-
----
-
-### 기대 결과
-
-본 프로젝트를 통해 초음파 센서와 서보모터를 이용한 간단한 장애물 탐지 장치를 제작하고, ROS 2를 활용하여 센서 데이터를 실시간으로 전달하고 시각화하는 시스템을 구현하고자 한다.
-
-이를 통해 ROS 2의 기본 통신 구조와 실제 하드웨어 제어 및 데이터 처리 과정을 이해하는 것을 최종 목표로 한다.
+Linux Docker에서 `bash scripts/ros2.sh build` 후 `bash scripts/ros2.sh mock`을 실행하면 가상 표본으로 같은 `/scan` 출력을 확인할 수 있습니다. Mock은 120° 범위의 13개 슬롯을 사용하고, 정면 0.50 m와 무효 슬롯 2개를 포함합니다.

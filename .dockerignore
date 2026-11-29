@@ -1,0 +1,16 @@
+# ROS 2 이미지 빌드에 사용하는 소스와 로컬 검증 파일만 포함한다.
+**
+!firmware/
+!firmware/radar_app/
+!firmware/radar_app/sketch/
+!firmware/radar_app/sketch/radar_protocol.hpp
+!ros2_ws/
+!ros2_ws/src/
+!ros2_ws/src/ultrasonic_radar/
+!ros2_ws/src/ultrasonic_radar/**
+!scripts/
+!scripts/ros_entrypoint.sh
+!tests/
+!tests/CMakeLists.txt
+!tests/*.cpp
+!tests/*.sh
