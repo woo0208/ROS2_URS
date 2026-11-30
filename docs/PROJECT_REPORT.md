@@ -157,6 +157,25 @@ flowchart LR
 
 Arduino Bridge는 UNO Q에서 제공하는 내부 통신 기능이며, 위 함수들은 이를 활용해 구현한 부분입니다.
 
+
+#### ③ Qualcomm Linux — ROS 2 C++ 데이터 처리
+
+| 파일 및 함수 | 구현 기능 |
+|---|---|
+| [scan_data.cpp](../ros2_ws/src/ultrasonic_radar/src/scan_data.cpp) · `Scan::append()` | 수신한 측정값의 스캔 ID·순서·각도 검증 및 11개 표본 조립 |
+| [radar_node.cpp](../ros2_ws/src/ultrasonic_radar/src/radar_node.cpp) · `poll_scan()` | Arduino Bridge에 스캔을 요청하고 측정 완료 여부 확인 |
+| [radar_node.cpp](../ros2_ws/src/ultrasonic_radar/src/radar_node.cpp) · `publish_scan()` | 완성된 측정 데이터를 `LaserScan`으로 변환하여 `/scan` 발행 |
+| [radar_node.cpp](../ros2_ws/src/ultrasonic_radar/src/radar_node.cpp) | 각도별 측정 결과를 CSV 파일로 저장 |
+
+#### ④ 외부 PC — RViz2 시각화
+
+| 파일 | 구현 기능 |
+|---|---|
+| [radar.rviz](../config/radar.rviz) | `/scan` 토픽을 구독하여 장애물 방향과 거리를 표시하도록 설정 |
+
+**참고:** ③은 C++로 구현된 ROS 2 처리 기능이며, ④의 `radar.rviz`는 C++ 소스코드가 아니라 시각화 설정 파일입니다. 실제 UNO Q에서 외부 PC로 데이터를 전달하는 최종 통합 검증은 아직 남아 있습니다.
+
+
 ---
 
 ## 3. 구현 결과 및 검증
