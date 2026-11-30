@@ -150,6 +150,11 @@ flowchart LR
 
 가상 데이터 시험에서는 RViz2에 13개 표본 중 11개의 유효한 측정점이 표시되는 것을 확인했습니다.
 
+
+
+
+https://github.com/user-attachments/assets/8c9920a4-06e2-4037-9f3c-190da6df5285
+
 ---
 
 ## 4. 개발 중 발생한 문제와 해결
