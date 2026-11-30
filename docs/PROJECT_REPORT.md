@@ -101,17 +101,61 @@ flowchart LR
 
 ### 2.3. 주요 소스코드
 
+```mermaid
+flowchart LR
+    subgraph A["① STM32 MCU · 서보·초음파 제어"]
+        direction TB
+        A1["radar_config.hpp<br/>스캔 범위·각도 설정"]
+        A2["radar_protocol.hpp<br/>거리 계산·데이터 형식"]
+        A3["radar_firmware.cpp<br/>서보 제어·초음파 측정"]
+        A1 --> A3
+        A2 --> A3
+    end
+
+    subgraph B["② Arduino Bridge · 내부 통신"]
+        direction TB
+        B1["scan_status()<br/>스캔 시작·상태 확인"]
+        B2["read_samples()<br/>측정 결과 반환"]
+        B3["RouterClient::call()<br/>RPC 요청·응답"]
+        B1 --> B2
+        B2 --> B3
+    end
+
+    subgraph C["③ Qualcomm Linux · ROS 2 C++"]
+        direction TB
+        C1["scan_data.cpp<br/>측정값 검증·조립"]
+        C2["radar_node.cpp<br/>LaserScan 생성·발행"]
+        C1 --> C2
+    end
+
+    subgraph D["④ 외부 PC · RViz2"]
+        D1["radar.rviz<br/>레이더 시각화"]
+    end
+
+    E["CSV 파일<br/>측정 결과 저장"]
+
+    A3 <-->|"측정 요청·결과"| B1
+    B3 <-->|"RPC 통신"| C1
+    C2 -->|"/scan"| D1
+    C2 -->|"기록"| E
+```
+#### ① STM32 MCU — 서보모터 및 초음파 제어
+
 | 파일 | 구현 기능 |
 |---|---|
-| [radar_config.hpp](../firmware/radar_app/sketch/radar_config.hpp) | 각도·핀·측정 간격 설정 |
-| [radar_firmware.cpp](../firmware/radar_app/sketch/radar_firmware.cpp) | 서보 제어 및 초음파 측정 |
-| [radar_protocol.hpp](../firmware/radar_app/sketch/radar_protocol.hpp) | 측정 데이터와 통신 형식 정의 |
-| [router_client.cpp](../ros2_ws/src/ultrasonic_radar/src/router_client.cpp) | Arduino Bridge 통신 |
-| [scan_data.cpp](../ros2_ws/src/ultrasonic_radar/src/scan_data.cpp) | 측정값 검사 및 스캔 조립 |
-| [radar_node.cpp](../ros2_ws/src/ultrasonic_radar/src/radar_node.cpp) | ROS 2 `/scan` 발행 및 CSV 저장 |
-| [radar.rviz](../config/radar.rviz) | RViz2 시각화 설정 |
+| [radar_config.hpp](../firmware/radar_app/sketch/radar_config.hpp) | 스캔 범위·각도 간격·핀 번호 설정 |
+| [radar_protocol.hpp](../firmware/radar_app/sketch/radar_protocol.hpp) | 거리 계산 및 측정 데이터 구조 정의 |
+| [radar_firmware.cpp](../firmware/radar_app/sketch/radar_firmware.cpp) | 서보모터 제어, 초음파 측정, 스캔 수행 |
 
-센서 제어와 ROS 2 데이터 처리는 C++로 구현했습니다. App Lab 실행에는 별도의 [Python 진입점](../firmware/radar_app/python/main.py)을 사용합니다.
+#### ② Arduino Bridge — MCU·Linux 내부 통신
+
+| 파일 및 함수 | 구현 기능 |
+|---|---|
+| [radar_firmware.cpp](../firmware/radar_app/sketch/radar_firmware.cpp) · `scan_status()` | 스캔 시작 및 진행 상태 반환 |
+| [radar_firmware.cpp](../firmware/radar_app/sketch/radar_firmware.cpp) · `read_samples()` | 완료된 측정값을 최대 4개씩 반환 |
+| [router_client.cpp](../ros2_ws/src/ultrasonic_radar/src/router_client.cpp) · `RouterClient::call()` | Linux에서 MCU로 RPC 요청을 보내고 결과 수신 |
+
+Arduino Bridge는 UNO Q에서 제공하는 내부 통신 기능이며, 위 함수들은 이를 활용해 구현한 부분입니다.
 
 ---
 
