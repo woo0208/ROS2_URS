@@ -132,7 +132,7 @@ radar::Metadata scan_status(std::int32_t id) {
 /**
  * Linux에서 완료된 측정 결과를 가져갈 때 호출하는 함수.
  *
- * 한 번에 최대 4개씩 데이터를 반환한다.
+ * 한 번에 최대 4개씩 데이터를 반환한다. (Arduino Bridge의 응답 크기 제한(256바이트)을 고려)
  * 예: 11개 표본 → 4개 + 4개 + 3개
  *
  * Arduino Bridge가 정수 배열을 MessagePack 형식으로 변환해 전달한다.
