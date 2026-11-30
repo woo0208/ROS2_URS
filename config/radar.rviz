@@ -1,9 +1,13 @@
+
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
+
 Visualization Manager:
   Class: ""
   Displays:
+
+    # 거리와 방향을 쉽게 파악할 수 있도록 25cm 간격의 격자를 표시한다.
     - Class: rviz_default_plugins/Grid
       Name: Grid
       Enabled: true
@@ -12,6 +16,8 @@ Visualization Manager:
       Plane Cell Count: 20
       Color: 85; 95; 110
       Reference Frame: <Fixed Frame>
+
+    # ROS 2에서 발행한 /scan 데이터를 장애물 위치로 표시한다.
     - Class: rviz_default_plugins/LaserScan
       Name: Ultrasonic scan
       Enabled: true
@@ -20,26 +26,40 @@ Visualization Manager:
         Depth: 5
         Durability Policy: Volatile
         History Policy: Keep Last
+
+        # 센서 데이터는 일부 누락보다 최신 정보 수신이 중요하므로 Best Effort를 사용한다.
+        # radar_node.cpp의 SensorDataQoS 설정과도 호환된다.
         Reliability Policy: Best Effort
+
       Color Transformer: FlatColor
       Color: 84; 227; 161
+
+      # 이전 측정점을 남기지 않고 최신 스캔만 표시한다.
       Decay Time: 0
+
       Position Transformer: XYZ
       Style: Points
       Size (Pixels): 8
       Use Fixed Frame: true
+
   Enabled: true
+
   Global Options:
+    # 거리 측정의 기준점을 초음파 센서 위치로 설정한다.
+    # radar_node.cpp에서 LaserScan의 frame_id도 radar_link로 지정한다.
     Fixed Frame: radar_link
     Background Color: 24; 29; 39
     Frame Rate: 30
+
   Name: root
   Tools:
     - Class: rviz_default_plugins/MoveCamera
     - Class: rviz_default_plugins/Select
     - Class: rviz_default_plugins/Measure
+
   Views:
     Current:
+      # 센서가 수평 방향으로 회전하므로 위에서 내려다보는 2D 화면을 사용한다.
       Class: rviz_default_plugins/TopDownOrtho
       Name: Current View
       Target Frame: <Fixed Frame>
@@ -47,6 +67,7 @@ Visualization Manager:
       X: 0
       Y: 0
       Angle: -1.5707963
+
 Window Geometry:
   Width: 1050
   Height: 710
