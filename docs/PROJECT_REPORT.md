@@ -101,35 +101,44 @@ flowchart LR
 
 ### 2.3. 주요 소스코드
 
+
 ```mermaid
-flowchart LR
-    subgraph A["① STM32 MCU · 서보·초음파 제어"]
-        direction TB
-        A1["radar_config.hpp<br/>스캔 범위·각도 설정"]
-        A2["radar_protocol.hpp<br/>거리 계산·데이터 형식"]
-        A3["radar_firmware.cpp<br/>서보 제어·초음파 측정"]
-        A1 --> A3
-        A2 --> A3
+flowchart TB
+    subgraph ROW1[" "]
+        direction LR
+
+        subgraph A["① STM32 MCU · 서보·초음파 제어"]
+            direction TB
+            A1["radar_config.hpp<br/>스캔 범위·각도 설정"]
+            A2["radar_protocol.hpp<br/>거리 계산·데이터 형식"]
+            A3["radar_firmware.cpp<br/>서보 제어·초음파 측정"]
+            A1 --> A3
+            A2 --> A3
+        end
+
+        subgraph B["② Arduino Bridge · 내부 통신"]
+            direction TB
+            B1["scan_status()<br/>스캔 시작·상태 확인"]
+            B2["read_samples()<br/>측정 결과 반환"]
+            B3["RouterClient::call()<br/>RPC 요청·응답"]
+            B1 --> B2
+            B2 --> B3
+        end
     end
 
-    subgraph B["② Arduino Bridge · 내부 통신"]
-        direction TB
-        B1["scan_status()<br/>스캔 시작·상태 확인"]
-        B2["read_samples()<br/>측정 결과 반환"]
-        B3["RouterClient::call()<br/>RPC 요청·응답"]
-        B1 --> B2
-        B2 --> B3
-    end
+    subgraph ROW2[" "]
+        direction LR
 
-    subgraph C["③ Qualcomm Linux · ROS 2 C++"]
-        direction TB
-        C1["scan_data.cpp<br/>측정값 검증·조립"]
-        C2["radar_node.cpp<br/>LaserScan 생성·발행"]
-        C1 --> C2
-    end
+        subgraph D["④ 외부 PC · RViz2"]
+            D1["radar.rviz<br/>레이더 시각화"]
+        end
 
-    subgraph D["④ 외부 PC · RViz2"]
-        D1["radar.rviz<br/>레이더 시각화"]
+        subgraph C["③ Qualcomm Linux · ROS 2 C++"]
+            direction TB
+            C1["scan_data.cpp<br/>측정값 검증·조립"]
+            C2["radar_node.cpp<br/>LaserScan 생성·발행"]
+            C1 --> C2
+        end
     end
 
     E["CSV 파일<br/>측정 결과 저장"]
@@ -138,7 +147,11 @@ flowchart LR
     B3 <-->|"RPC 통신"| C1
     C2 -->|"/scan"| D1
     C2 -->|"기록"| E
+
+    style ROW1 fill:none,stroke:none
+    style ROW2 fill:none,stroke:none
 ```
+
 #### ① STM32 MCU — 서보모터 및 초음파 제어
 
 | 파일 | 구현 기능 |
