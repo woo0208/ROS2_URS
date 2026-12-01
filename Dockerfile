@@ -1,4 +1,10 @@
-FROM ros:jazzy-ros-base AS build
+FROM ros:jazzy-ros-base AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ros-jazzy-diagnostic-msgs ros-jazzy-visualization-msgs \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS build
 
 ARG BUILD_TESTING=OFF
 SHELL ["/bin/bash", "-c"]
@@ -18,7 +24,7 @@ RUN source /opt/ros/jazzy/setup.bash \
       ctest --test-dir build/ultrasonic_radar --output-on-failure; \
     fi
 
-FROM ros:jazzy-ros-base
+FROM runtime
 COPY --from=build /opt/radar /opt/radar
 COPY --chmod=755 scripts/ros_entrypoint.sh /radar_entrypoint.sh
 ENTRYPOINT ["/ros_entrypoint.sh", "/radar_entrypoint.sh"]

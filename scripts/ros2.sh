@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 action=${1:-}
 if [[ -z "$action" ]]; then
-  echo "usage: bash scripts/ros2.sh build|run|mock|check-router|check-firmware [arguments]" >&2
+  echo "usage: bash scripts/ros2.sh build|test|check-config|run|mock|check-router|check-firmware [arguments]" >&2
   exit 2
 fi
 shift
@@ -13,6 +13,12 @@ shift
 case "$action" in
   build)
     exec docker compose build "$@" radar
+    ;;
+  test)
+    exec docker compose build "$@" --build-arg BUILD_TESTING=ON radar
+    ;;
+  check-config)
+    exec docker compose --profile mock config "$@"
     ;;
   run|check-router|check-firmware)
     export RADAR_ROUTER_SOCKET=${RADAR_ROUTER_SOCKET:-/var/run/arduino-router.sock}

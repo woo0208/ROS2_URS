@@ -1,0 +1,67 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Distance grid (0.25 m)
+      Enabled: true
+      Cell Size: 0.25
+      Plane: XY
+      Plane Cell Count: 24
+      Color: 85; 95; 110
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/Axes
+      Name: Sensor origin (+X forward)
+      Enabled: true
+      Reference Frame: radar_link
+      Length: 0.30
+      Radius: 0.012
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Obstacle status and scan history
+      Enabled: true
+      Topic:
+        Value: /obstacle_markers
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/LaserScan
+      Name: Raw scan (optional)
+      Enabled: false
+      Topic:
+        Value: /scan
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Color Transformer: FlatColor
+      Color: 177; 211; 255
+      Decay Time: 1.6
+      Position Transformer: XYZ
+      Style: Points
+      Size (Pixels): 4
+      Use Fixed Frame: true
+  Enabled: true
+  Global Options:
+    Fixed Frame: radar_link
+    Background Color: 24; 29; 39
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Target Frame: <Fixed Frame>
+      Scale: 105
+      X: 0.55
+      Y: 0
+      Angle: -1.5707963
+Window Geometry:
+  Width: 1100
+  Height: 760

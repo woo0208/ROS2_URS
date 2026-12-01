@@ -127,7 +127,7 @@ private:
       // 모든 표본을 정상적으로 받았을 때만 발행한다.
       publish_scan(scan, received);
       advance_id();
-      mock_tick_ms_ += mock_period_ms_;
+      mock_tick_ms_ += mock_period_ms;
 
     } catch (const SnapshotExpired & error) {
       // MCU의 측정 결과가 사라졌다면 다음 스캔 번호로 넘어간다.

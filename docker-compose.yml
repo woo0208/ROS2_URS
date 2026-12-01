@@ -1,12 +1,14 @@
 x-radar-common: &radar-common
   image: ros2-urs:jazzy
   build: .
+  # UNO Q Linux의 Wi-Fi 인터페이스와 DDS 검색을 공유한다.
   network_mode: host
   ipc: host
   init: true
   user: "${RADAR_UID:-0}:${RADAR_GID:-0}"
   environment:
     ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+    # Jazzy 검색 설정을 사용하며 ROS_LOCALHOST_ONLY는 컨테이너로 넘기지 않는다.
     ROS_AUTOMATIC_DISCOVERY_RANGE: "${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}"
     ROS_STATIC_PEERS: "${ROS_STATIC_PEERS:-}"
     RMW_IMPLEMENTATION: "${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}"

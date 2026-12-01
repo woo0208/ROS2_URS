@@ -2,14 +2,18 @@
 <package format="3">
   <name>ultrasonic_radar</name>
   <version>0.1.0</version>
-  <description>Arduino UNO Q ultrasonic scan publisher for ROS 2 Jazzy</description>
+  <description>Arduino UNO Q ultrasonic scan publisher and obstacle monitor for ROS 2 Jazzy</description>
   <maintainer email="woo0208@users.noreply.github.com">ROS2_URS contributors</maintainer>
   <license>NOASSERTION</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclcpp</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>diagnostic_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
   <depend>tf2_ros</depend>
+  <depend>visualization_msgs</depend>
   <build_depend>libmsgpack-cxx-dev</build_depend>
   <test_depend>laser_geometry</test_depend>
   <export>

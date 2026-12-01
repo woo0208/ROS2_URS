@@ -5,7 +5,15 @@
 /Design_Concept.md
 /docs/DESIGN.md
 /docs/ROADMAP.md
-/tests/
+/tests/*
+!/tests/CMakeLists.txt
+!/tests/test_scan.cpp
+!/tests/test_pipeline.sh
+!/tests/fake_router.cpp
+!/tests/check_scan.cpp
+!/tests/test_obstacle_analysis.cpp
+!/tests/check_obstacles.cpp
+!/tests/test_obstacles.sh
 
 # 빌드, 패키징, 실행 결과와 로컬 설정
 /build/

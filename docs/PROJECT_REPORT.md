@@ -294,3 +294,94 @@ Arduino UNO Q를 이용하여 **초음파 거리 측정, 서보모터 제어, Ar
 이를 통해 **센서 측정부터 보드 내부 ROS 2 처리까지의 동작**을 검증했습니다.
 
 향후 외부 PC 시각화와 거리 정확도 검증을 완료하고, 스캔 범위 및 각도 간격에 따른 성능을 비교하여 시스템을 최적화할 계획입니다.
+
+## 6. PROJECT02 후속 확장
+
+기말과제의 UNO Q 스캔과 `/scan` 발행에 외부 PC용 `obstacle_monitor`를 연결했습니다. 위험도와 접근을 판단하고 최근 10사이클을 RViz2에 표시하며 분석 결과를 별도 CSV로 기록합니다.
+
+### 네트워크 및 토픽
+
+UNO Q Debian의 Compose 컨테이너는 `network_mode: host`로 Wi-Fi 인터페이스를 사용합니다. Arduino Router는 실제 측정 서비스에만 읽기 전용 유닉스 소켓으로 연결됩니다. PC와 UNO Q에서 같은 Wi-Fi 서브넷, `ROS_DOMAIN_ID=0`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`와 `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET`을 기본으로 사용합니다. RMW(ROS Middleware Interface, ROS 미들웨어 인터페이스)는 Fast DDS(Data Distribution Service, 데이터 배포 서비스)를 사용합니다. Wi-Fi 연결, 환경변수 변경, WSL2(Windows Subsystem for Linux 2, Windows용 Linux 하위 시스템 2)와 정적 피어 설정 절차는 [README](../README.md#4-ubuntu-2404-외부-pc에서-수신과-시각화)에 있습니다.
+
+| 토픽 | 유형 | 발행 → 구독 | QoS(Quality of Service, 서비스 품질) |
+| --- | --- | --- | --- |
+| `/scan` | `sensor_msgs/msg/LaserScan` | `radar_node` → `obstacle_monitor`, RViz2의 선택 표시 | Best Effort, Volatile |
+| `/tf_static` | `tf2_msgs/msg/TFMessage` | `radar_node` → RViz2 | Reliable, Transient Local |
+| `/obstacle_markers` | `visualization_msgs/msg/MarkerArray` | `obstacle_monitor` → RViz2 | Reliable, Volatile, 깊이 5 |
+| `/obstacle_alert` | `diagnostic_msgs/msg/DiagnosticArray` | `obstacle_monitor` → 경고 구독자 | Reliable, Volatile, 깊이 5 |
+
+정적 TF(Transform, 좌표 변환) `radar_base → radar_link`는 병진과 회전이 없는 장착 관계입니다. 점은 `radar_link`의 XY 평면에 투영합니다. +X는 0°이며 +Z에서 내려다볼 때 양의 각도는 반시계 방향입니다. 분석 메시지와 마커의 헤더는 입력 스캔의 프레임과 첫 표본 시각을 복사합니다. 지연 또는 수신 중단을 표시할 때는 마지막 관측 시각을 유지합니다.
+
+`/obstacle_alert`의 상태 값에는 `sequence`, `input`, `valid_count`, `min_distance_m`, `risk`, `approach`가 포함됩니다. 접근이 확인되면 `reduction_m`, `pair_interval_s`, `angle_rad`도 전달합니다. 진단 수준은 `DANGER`가 `ERROR`, `WARNING` 또는 `SAFE`에서의 `APPROACHING`이 `WARN`, `UNKNOWN`이 `STALE`입니다. 유효 거리만 있고 해당 경고가 없으면 `OK`입니다. 스캔 중단 시 `input=STALE`를 한 번 발행합니다.
+
+### 분석 방식과 파라미터
+
+위험도는 `range_min ≤ distance ≤ range_max`인 유한 거리만 사용합니다. 기본 입장 경계는 0.50 m 이하 `DANGER`, 그 초과부터 1.00 m 이하 `WARNING`, 1.00 m 초과 `SAFE`입니다. 유효 거리가 없을 때는 즉시 `UNKNOWN`으로 전환합니다. `DANGER`에서 벗어나려면 0.55 m, `WARNING` 또는 `DANGER`에서 `SAFE`로 가려면 1.05 m를 각각 넘어야 합니다. 이는 경계 부근의 반복 전환을 줄이기 위한 시연 정책입니다.
+
+접근은 직전 수신 스캔에서 최대 0.0001 rad 오차 범위의 같은 방향을 찾습니다. 촘촘한 스캔에서는 비교 허용 오차를 각도 간격의 1/4 이하로 낮춥니다. 첫 표본 시각에 `표본 인덱스 × time_increment`를 더해 표본 간 시차를 추정합니다. 같은 방향에서 기본 0.05 m 이상 감소하고 시차로 나눈 감소율이 0.05 m/s 이상인 구간이 연속 두 번 관측되면 `APPROACHING`입니다. 한 번만 감소했거나 유효한 각도·시각 쌍이 없으면 `UNKNOWN`이며, 비교 가능한 쌍이 있지만 기준 이상의 감소가 없으면 `NOT_APPROACHING`입니다. 확인된 방향 중 감소율이 가장 높은 쌍을 진단과 CSV에 기록합니다. 다른 방향으로 바뀐 최소 거리, 초음파 반사점 변화, 서보 오차는 실제 동일 물체의 위치나 속도를 보장하지 않습니다.
+
+파라미터는 노드 시작 시 `-p 이름:=값`으로 설정합니다.
+
+| 파라미터 | 기본값 | 단위와 역할 |
+| --- | --- | --- |
+| `danger_m`, `warning_m` | 0.50, 1.00 | m. 양수이며 위험 경계가 경고 경계보다 작아야 함 |
+| `hysteresis_m` | 0.05 | m. 위험 해제 여유이며 0 이상, 두 경계의 차이 미만 |
+| `approach_delta_m`, `approach_rate_mps` | 0.05, 0.05 | m, m/s. 각 대응 표본 쌍의 최소 감소량과 감소율 |
+| `approach_confirmations` | 2 | 같은 방향에서 필요한 연속 구간 수. 최소 2 |
+| `max_pair_interval_s` | 4.0 | s. 두 표본 사이의 최대 허용 간격 |
+| `scan_timeout_s` | 4.0 | s. 수신 중단과 마커 수명 기준. 0.1~60 |
+| `csv_path` | 빈 문자열 | 분석 CSV 경로. PC 스크립트는 `data/obstacle_assessments.csv` 지정 |
+
+RViz2는 현재 상태와 최소 거리, 접근 여부를 표시합니다. 최근접 표본과 상태 글자는 `SAFE` 녹색, `WARNING` 노란색, `DANGER` 빨간색, `UNKNOWN` 회색입니다. 0~9번 마커에는 최근 10사이클의 유효한 점을 표시합니다. 가장 최신 주기는 밝고 이전 주기는 오래될수록 옅은 파란색입니다. 전체 무효 스캔도 한 주기로 세되 점을 추가하지 않습니다. 이 누적 표시는 고정 센서의 최근 관측을 비교하는 용도입니다. 스캔 중단 시 마커를 삭제하고 `NO RECENT SCAN`을 표시합니다. 분석 노드가 중단되더라도 유한한 마커 수명으로 표시가 만료됩니다.
+
+### CSV 기록
+
+UNO Q의 원본 기록 `data/radar.csv`는 표본마다 다음 열을 유지합니다.
+
+```text
+source,scan_id,sample_index,angle_deg,distance_mm,valid,timestamp_mcu_ms,first_ros_ns,requested_width_deg,step_deg,sweep_ms,scan_period_ms
+```
+
+PC의 `data/obstacle_assessments.csv`는 분석 노드에서 수신한 스캔 한 건마다 다음 열을 추가합니다.
+
+```text
+sequence,stamp_ns,valid_count,min_distance_m,risk,approach,reduction_m,pair_interval_s,angle_rad
+```
+
+`sequence`는 프로세스에서 1부터 시작하고 `stamp_ns`는 첫 표본의 ROS 시각(ns)입니다. 파일은 이어 쓰므로 세션을 판별할 때 두 값을 함께 사용합니다. 무효 스캔의 최소 거리와 확인된 접근 근거가 없는 스캔의 마지막 세 열은 빈 칸입니다. 스캔 중단은 관측이 없어 CSV 행을 추가하지 않습니다. 기록은 분석 노드가 마커와 경고를 발행한 뒤 수행하고 UNO Q의 `/scan` 발행과 독립적입니다.
+
+### 2026-11-30 Windows 검증 기록
+
+2026-11-30 작업 환경은 Windows amd64, PowerShell, CMake 3.31.6, MSVC 19.44, Git Bash 및 Arduino CLI 1.4.1입니다.
+
+| 명령 또는 검사 | 결과 |
+| --- | --- |
+| `cmake -S tests -B build/windows-radar-tests -G "Visual Studio 17 2022" -A x64`, `cmake --build build/windows-radar-tests --config Release`, `ctest --test-dir build/windows-radar-tests -C Release --output-on-failure` | **검증 완료**. 기존 스캔 조립 및 Mock 변환과 신규 장애물 분석 테스트 2/2 통과. 거리 경계와 무효 표본, 히스테리시스, 대응 각도·시차, 일시 노이즈, 접근 확인 및 해제, 11번째 스캔에서의 제거, 분석 CSV의 빈 값과 필드를 검사했습니다. |
+| `arduino-cli compile --profile default --build-path build/unoq-extension-check firmware/radar_app/sketch` | **검증 완료**. UNO Q 코어 1.0.0에서 스케치 빌드 성공. 플래시 96,064 B, 전역 메모리 39,008 B. 로컬 `arduino-cli board list`에는 식별된 UNO Q가 없었습니다. |
+| `docker-compose --profile mock config --format json`, Bash `-n`, CMake 및 메시지 의존성 검토, 패키지 XML·RViz2 YAML 파싱 | **설정 검증 완료**. 서비스 두 개의 호스트 네트워크와 검색 기본값·환경변수 덮어쓰기를 확인했습니다. 실제 서비스에만 Router 읽기 전용 소켓이 유지됩니다. `/scan` Best Effort, `/obstacle_markers` Reliable 및 `radar_link` 설정을 확인했습니다. |
+| `colcon build --base-paths ros2_ws/src`, `bash scripts/radar_pc.sh test`, ROS 패키지 직접 CMake 설정 | **환경에서 실행 실패**. Windows에 `colcon`과 `ament_cmake`가 없고 `/opt/ros/jazzy`에 접근할 수 없습니다. WSL 진입은 `Wsl/E_ACCESSDENIED`를 반환했습니다. |
+| `docker-compose build --build-arg BUILD_TESTING=ON radar`, `docker version` | **환경에서 실행 실패**. Compose의 자격 증명 조회에 실패했고, Windows Docker 엔진 파이프도 확인되지 않았습니다. |
+| Jazzy 통합 테스트 및 장비 | 이 날짜의 Windows 환경에서는 Jazzy를 실행할 수 없었고 로컬에서 UNO Q가 감지되지 않았습니다. 후속 보드 검증은 아래에 기록했습니다. |
+
+### 2026-12-01 UNO Q 검증 기록
+
+Windows에서 USB의 ADB(Android Debug Bridge, 안드로이드 디버그 브리지)로 UNO Q Debian에 접속했습니다. 별도 디렉터리와 이미지 태그를 사용해 Compose 2.26.1 설정 및 Ubuntu 24.04 기반 ARM64 ROS 2 Jazzy 빌드를 검증했습니다.
+
+| 명령 또는 검사 | 결과 |
+| --- | --- |
+| `docker compose --profile mock config --quiet` | 실제 UNO Q에서 Compose 설정을 해석했습니다. |
+| `docker build --build-arg BUILD_TESTING=ON -t ros2-urs:verify-d333pn .` | `colcon build` 성공. `radar_unit`, `radar_mock_pipeline`, `obstacle_analysis_unit`, `obstacle_mock_pipeline` **4/4 통과**. 기존 Mock과 가상 Router의 RPC 재시도·CSV, `/scan` 투영, 분석 토픽·정적 TF, 마커 색·삭제·수명, 분석 CSV를 확인했습니다. |
+| Arduino App CLI로 설치된 `radar-app` 실행 후 `bash scripts/ros2.sh check-firmware` | 실제 Router 소켓에서 `150 deg / 15 deg / 11 samples` 응답을 확인했습니다. |
+| 새 이미지의 `radar_node`와 `obstacle_monitor`로 10개 실측 스캔 수집 | **보드 내 데이터 경로 검증 완료**. `/scan`, `/tf_static`, `/obstacle_alert`, `/obstacle_markers`와 두 CSV를 대조했습니다. 110개 슬롯을 수신했고 관측 스캔 주기는 1.397~1.400초였습니다. 무효 표본은 `/scan`의 `NaN`, 분석 CSV의 빈 최소 거리와 `UNKNOWN`, 현재 점의 삭제 마커에 일관되게 반영됐습니다. |
+| 실측 유효 거리 | **실패**. 대조한 110개 표본 전체가 무효였습니다. 펌웨어가 ECHO 시간 초과와 범위 밖 측정을 모두 무효로 기록하므로 이번 출력만으로 물리 원인을 특정할 수 없습니다. 센서 배선·전원과 평판 표적을 현장에서 확인한 뒤 재측정해야 합니다. |
+| 외부 PC Wi-Fi/DDS, RViz2 창, 움직이는 표적 | **미검증**. 검증의 구독자 프로세스는 UNO Q에서 실행했습니다. Windows의 WSL 접근은 여전히 거부됐고 ROS 2 실행 환경을 확인할 수 없었습니다. |
+
+실측을 마친 후 검증 프로세스와 App Lab 앱을 종료했습니다. 검증 이미지는 별도 태그로 남겨 두었습니다.
+
+### 실제 장비 검증
+
+1. UNO Q에서 App Lab 앱을 실행하고 `bash scripts/ros2.sh check-router`, `bash scripts/ros2.sh check-firmware`를 실행합니다. 소켓 응답과 `150 deg / 15 deg / 11 samples`를 확인한 뒤 `bash scripts/ros2.sh run --ros-args -p csv_path:=/data/radar.csv`를 실행합니다.
+2. 같은 Wi-Fi의 Ubuntu PC에서 `bash scripts/radar_pc.sh check`로 `radar_link` 프레임, 11개 슬롯, 약 −1.309~+1.309 rad 범위를 확인합니다. `ros2 topic info /scan -v`에서 Best Effort 발행기를, `ros2 run tf2_ros tf2_echo radar_base radar_link`에서 항등 변환을 확인합니다. 환경은 [README의 DDS 설정](../README.md#두-장치의-dds-환경)을 사용합니다.
+3. `bash scripts/radar_pc.sh monitor`와 `bash scripts/radar_pc.sh rviz`를 각각 실행합니다. 원점과 +X 방향, 색과 최소 거리 표시, 접근 글자, 11번째 수신 후 첫 주기의 탈락을 확인합니다. 발행을 중지하면 4초 기준으로 표시가 `UNKNOWN | NO RECENT SCAN`으로 바뀌고 거리 점이 사라져야 합니다.
+4. 같은 방향에서 평판을 사용해 1.10 m, 0.75 m, 0.45 m를 확인합니다. 위험도는 각각 `SAFE`, `WARNING`, `DANGER`여야 합니다. 한 방향으로 스캔 주기마다 약 0.15 m씩 두 번 접근한 뒤 정지시켜 `APPROACHING`과 `NOT_APPROACHING`이 갱신되는지 확인합니다. `/obstacle_alert`와 두 CSV의 거리·시각을 대조합니다.
+5. WSL2를 사용하는 경우 동일 검사를 미러 모드에서 반복하고 Wi-Fi 수신과 WSLg 시각화를 각각 기록합니다.
